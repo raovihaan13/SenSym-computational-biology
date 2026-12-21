@@ -53,14 +53,6 @@ def marker_profiles(n_genes: int, fold_change: float,
     ------
     ValueError if n_genes < 1 or fold_change <= 0.
     """
-    # --- YOUR CODE HERE ---
-    # 1. Validate n_genes >= 1 and fold_change > 0.
-    # 2. base = marker_mass / n_genes — the average rate per marker gene.
-    # 3. Solve the two conditions  a/b = fold_change  and  (a+b)/2 = base:
-    #       a = 2*base*fold_change / (1 + fold_change)
-    #       b = 2*base            / (1 + fold_change)
-    #    Do this algebra on paper first; it is exercise 7.1.
-    # 4. Return (np.full(n_genes, a), np.full(n_genes, b)).
     n_genes >=1
     fold_change>0
     base = marker_mass/n_genes
@@ -85,16 +77,7 @@ def simulate_cells(profile, depth: float, n_cells: int,
     ------
     ValueError if depth < 0.
     """
-    # --- YOUR CODE HERE ---
-    # 1. profile = np.asarray(profile, dtype=float); validate depth >= 0.
-    # 2. lam = depth * profile — the (n_genes,) vector of expected counts.
-    # 3. Sample the whole matrix in one call. numpy broadcasts a rate vector
-    #    over rows if you give it the right shape:
-    #       X = rng.poisson(np.broadcast_to(lam, (n_cells, profile.size)))
-    #    (A Python loop over cells gives the same answer and is 50x slower;
-    #     write the loop first if it helps you see it, then replace it.)
-    # 4. If dropout > 0, pass X through downsample_counts(X, 1 - dropout, rng).
-    # 5. Return X.
+    
     profile = np.asarray(profile, dtype=float)
     if depth < 0:
         raise ValueError("depth must be non-negative")
@@ -122,16 +105,7 @@ def simulate_dataset(profiles, depth: float, n_cells_per_type: int,
     (X, y) with X of shape (n_types * n_cells_per_type, n_genes) and y the
     integer type label of each row (0, 1, 2, ...).
     """
-    # --- YOUR CODE HERE ---
-    # 1. Loop over the profiles with enumerate() so you have both the index
-    #    t (the label) and the profile p.
-    # 2. For each: call simulate_cells(...) and collect the block, and
-    #    collect np.full(n_cells_per_type, t, dtype=int) as its labels.
-    # 3. Return np.vstack(blocks), np.concatenate(labels).
-    #    Keep the rows and their labels in the SAME order — the single most
-    #    destructive bug available in this whole file is a label that no
-    #    longer matches its row, and it will not raise, it will just quietly
-    #    produce chance accuracy forever.
+    
     blocks = []
     labels = []
     for t, p in enumerate(profiles):
