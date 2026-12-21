@@ -43,15 +43,15 @@ def train_test_split(X, y, test_fraction: float, rng: np.random.Generator
     ------
     ValueError if test_fraction is not strictly between 0 and 1.
     """
-    # --- YOUR CODE HERE ---
-    # 1. Convert X and y with np.asarray; validate test_fraction.
-    # 2. perm = rng.permutation(n) — ONE permutation, applied to both X and
-    #    y. Shuffling them separately destroys the labels silently; that is
-    #    what test_train_test_split_labels_travel_with_rows checks.
-    # 3. n_test = max(1, int(round(test_fraction * n))).
-    # 4. test_idx, train_idx = perm[:n_test], perm[n_test:].
-    # 5. Return X[train_idx], X[test_idx], y[train_idx], y[test_idx]
-    #    — note the ORDER: X's first, then y's, matching the signature.
+    X = np.asarray(X)
+    y = np.asarray(y)
+    if not 0 < test_fraction < 1:
+        raise ValueError("test_fraction must be strictly between 0 and 1")
+    n = X.shape[0]
+    perm = rng.permutation(n)
+    n_test = max(1, int(round(test_fraction * n)))
+    test_idx, train_idx = perm[:n_test], perm[n_test:]
+    return X[train_idx], X[test_idx], y[train_idx], y[test_idx]
     raise NotImplementedError("Implement me! See docs/s/week08.html — and try before peeking at python/solutions/.")
 
 
@@ -62,9 +62,11 @@ def accuracy(y_true, y_pred) -> float:
     ------
     ValueError if the shapes differ (which almost always means a split bug).
     """
-    # --- YOUR CODE HERE ---
-    # 1. Convert both to arrays; raise ValueError if the shapes disagree.
-    # 2. Return float(np.mean(y_true == y_pred)).
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+    if y_true.shape != y_pred.shape:
+        raise ValueError("Shapes of y_true and y_pred must match")
+    return float(np.mean(y_true == y_pred))
     raise NotImplementedError("Implement me! See docs/s/week08.html — and try before peeking at python/solutions/.")
 
 
@@ -76,9 +78,9 @@ def naive_bayes_predict(X, lam1, lam2) -> np.ndarray:
     the ceiling every other classifier is measured against — and Week 5
     proved that ceiling equals Phi(d'/2).
     """
-    # --- YOUR CODE HERE ---
-    # 1. One line: threshold log_likelihood_ratio(X, lam1, lam2) at 0 and
-    #    cast the booleans to int with .astype(int).
+    log_likelihood_ratio = log_likelihood_ratio(X, lam1, lam2)
+    return (log_likelihood_ratio > 0).astype(int)
+
     raise NotImplementedError("Implement me! See docs/s/week08.html — and try before peeking at python/solutions/.")
 
 
@@ -110,36 +112,40 @@ class LogisticRegression:
 
     def _prep(self, X, fit: bool):
         """Centre and scale the columns (fit=True learns mu and sd)."""
-        # --- YOUR CODE HERE ---
-        # 1. X = np.asarray(X, dtype=float); if not self.standardize, return X.
-        # 2. If fit: store self._mu = X.mean(axis=0) and
-        #    self._sd = X.std(axis=0), but replace any zero sd with 1.0 —
-        #    a gene with no variance carries no information, and dividing by
-        #    its sd would fill the matrix with NaN.
-        # 3. Return (X - self._mu) / self._sd. On the TEST set you must reuse
-        #    the training mu and sd (fit=False) — recomputing them is a
-        #    subtle form of leakage.
+        #
+        X = np.asarray(X, dtype=float)
+        if not self.standardize:
+            return X
+        if fit:
+            self._mu = X.mean(axis=0)
+            self._sd = X.std(axis=0)
+            self._sd[self._sd == 0.0] = 1.0
+        return (X - self._mu) / self._sd
         raise NotImplementedError("Implement me! See docs/s/week08.html — and try before peeking at python/solutions/.")
 
     def fit(self, X, y):
         """Fit by gradient descent. Returns self."""
-        # --- YOUR CODE HERE ---
-        # 1. Z = self._prep(X, fit=True); y = np.asarray(y, dtype=float).
-        # 2. Initialize self.w = np.zeros(d) and self.b = 0.0.
-        # 3. Repeat n_iter times:
-        #       p   = _sigmoid(Z @ self.w + self.b)
-        #       err = p - y
-        #       self.w -= self.lr * (Z.T @ err) / n
-        #       self.b -= self.lr * err.mean()
-        # 4. Return self (so you can write clf = LogisticRegression().fit(X, y)).
+        
+        Z = self._prep(X, fit=True)
+        y = np.asarray(y, dtype=float)
+        n, d = Z.shape
+        self.w = np.zeros(d)
+        self.b = 0.0
+        for _ in range(self.n_iter):
+            p = _sigmoid(Z @ self.w + self.b)
+            err = p - y
+            self.w -= self.lr * (Z.T @ err) / n
+            self.b -= self.lr * err.mean()
+        return self #clf= LogisticRegression().fit(X, y)
         raise NotImplementedError("Implement me! See docs/s/week08.html — and try before peeking at python/solutions/.")
 
     def predict_proba(self, X) -> np.ndarray:
         """P(y = 1 | x) for each row. Raises RuntimeError if not yet fitted."""
-        # --- YOUR CODE HERE ---
-        # 1. Raise RuntimeError if self.w is None — a clear message beats an
-        #    obscure TypeError three frames deeper.
-        # 2. Return _sigmoid(self._prep(X, fit=False) @ self.w + self.b).
+       
+        if self.w is None:
+            raise RuntimeError("call fit() before predict_proba()")
+        Z = self._prep(X, fit=False)
+        return _sigmoid(Z @ self.w + self.b)
         raise NotImplementedError("Implement me! See docs/s/week08.html — and try before peeking at python/solutions/.")
 
     def decision_function(self, X) -> np.ndarray:
@@ -148,15 +154,15 @@ class LogisticRegression:
         Feeding predict_proba into an ROC gives the identical curve (sigma is
         monotone), but the raw score is what the theory talks about.
         """
-        # --- YOUR CODE HERE ---
-        # 1. Same guard as predict_proba, then return the linear score
-        #    without the sigmoid.
+        if self.w is None:
+            raise RuntimeError("call fit() before decision_function()")
+        Z = self._prep(X, fit=False)
+        return Z @ self.w + self.b
         raise NotImplementedError("Implement me! See docs/s/week08.html — and try before peeking at python/solutions/.")
 
     def predict(self, X) -> np.ndarray:
         """Hard 0/1 predictions at the 0.5 threshold."""
-        # --- YOUR CODE HERE ---
-        # 1. One line from predict_proba.
+        return (self.predict_proba(X) >= 0.5).astype(int)
         raise NotImplementedError("Implement me! See docs/s/week08.html — and try before peeking at python/solutions/.")
 
 
@@ -184,20 +190,18 @@ def knn_predict(X_train, y_train, X_query, k: int = 5) -> np.ndarray:
     ------
     ValueError if k is outside 1..n_train.
     """
-    # --- YOUR CODE HERE ---
-    # 1. Convert the three inputs; validate k.
-    # 2. All pairwise squared distances at once, via (a-b)^2 = a^2 - 2ab + b^2:
-    #       d2 = (np.sum(X_query**2, axis=1)[:, None]
-    #             - 2 * X_query @ X_train.T
-    #             + np.sum(X_train**2, axis=1)[None, :])
-    #    Write the double loop first if that is clearer, confirm the two
-    #    agree on a small example, then keep the fast one.
-    # 3. The k smallest per row, unsorted, are enough for a vote:
-    #       nn = np.argpartition(d2, kth=k-1, axis=1)[:, :k]
-    # 4. votes = y_train[nn].sum(axis=1); return (votes * 2 > k).astype(int).
-    #    Use ODD k with two classes and ties cannot happen — which is why
-    #    every chapter uses odd k.
-    raise NotImplementedError("Implement me! See docs/s/week08.html — and try before peeking at python/solutions/.")
+    X_train = np.asarray(X_train)
+    y_train = np.asarray(y_train)
+    X_query = np.asarray(X_query)
+    n_train = X_train.shape[0]
+    if not (1 <= k <= n_train):
+        raise ValueError(f"k must be in 1..{n_train}, got {k}")
+    d2 = (np.sum(X_query**2, axis=1)[:, None]
+          - 2 * X_query @ X_train.T
+          + np.sum(X_train**2, axis=1)[None, :])
+    nn = np.argpartition(d2, kth=k-1, axis=1)[:, :k]
+    votes = y_train[nn].sum(axis=1)
+    return (votes * 2 > k).astype(int)
 
 
 def cross_validated_accuracy(X, y, classifier_factory, n_folds: int,
