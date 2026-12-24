@@ -28,7 +28,7 @@ from celldetect.classify import (
     naive_bayes_predict,
     train_test_split,
 )
-from celldetect.detection import accuracy_from_d_prime, d_prime_total
+from celldetect.detection import accuracy_from_d_prime, d_prime_total, log_likelihood_ratio
 from celldetect.simulate import marker_profiles, simulate_dataset
 
 SEED = 108
@@ -42,6 +42,9 @@ def _evaluate(X, y, lam1, lam2, rng):
     """Return (bayes, logistic, knn) test accuracies. Labels: type 1 -> 1."""
     z = 1 - y                      # so "class 1" means "cell type 1"
     Xtr, Xte, ztr, zte = train_test_split(X, z, 0.3, rng)
+    def naive_bayes_predict(X, lam1, lam2) -> np.ndarray:
+        llr = log_likelihood_ratio(X, lam1, lam2)
+        return (llr > 0).astype(int)
     bayes = accuracy(zte, naive_bayes_predict(Xte, lam1, lam2))
     clf = LogisticRegression(lr=0.5, n_iter=1200).fit(Xtr, ztr)
     logi = accuracy(zte, clf.predict(Xte))
